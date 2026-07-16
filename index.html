@@ -2057,34 +2057,36 @@ function addRewardRow(reward) {
   const r = reward || { type: 'exp', amount: 100, gift_id: '', qty: 1 };
   const row = document.createElement('div');
   row.className = 'reward-row';
-  row.style.cssText = 'display:flex;gap:0.5rem;align-items:center;margin-bottom:0.4rem;padding:0.5rem;background:var(--bg2);border-radius:6px;';
+  row.style.cssText = 'display:flex;gap:0.5rem;align-items:center;margin-bottom:0.4rem;padding:0.5rem;background:var(--bg2);border-radius:6px;flex-wrap:wrap;';
+  const datalistId = 'rewardGiftList_' + Date.now() + '_' + idx;
   row.innerHTML = `
-    <select class="form-select reward-type" style="width:120px;">
+    <select class="form-select reward-type" style="width:110px;flex-shrink:0;">
       <option value="exp" ${r.type==='exp'?'selected':''}>经验</option>
       <option value="gift" ${r.type==='gift'?'selected':''}>礼物</option>
     </select>
-    <input type="number" class="form-input reward-amount" placeholder="数量" value="${r.type==='exp' ? (r.amount||100) : (r.qty||1)}" min="1" max="99999" style="width:90px;">
-    <select class="form-select reward-gift" style="flex:1;${r.type==='gift'?'':'display:none;'}">
-      <option value="">请选择礼物</option>
-    </select>
+    <input type="number" class="form-input reward-amount" placeholder="数量" value="${r.type==='exp' ? (r.amount||100) : (r.qty||1)}" min="1" max="99999" style="width:90px;flex-shrink:0;">
+    <input type="text" class="form-input reward-gift" list="${datalistId}" placeholder="${r.type==='gift' ? '输入礼物ID（可下拉选择）' : ''}" value="${r.type==='gift' ? (r.gift_id || '') : ''}" style="flex:1;min-width:180px;${r.type==='gift'?'':'display:none;'}">
+    <datalist id="${datalistId}"></datalist>
     <span class="reward-hint" style="color:var(--muted);font-size:0.78rem;${r.type==='gift'?'display:none;':''}">经验值</span>
-    <button type="button" class="btn btn-danger btn-sm" onclick="this.parentNode.remove()">删除</button>
+    <button type="button" class="btn btn-danger btn-sm" onclick="this.parentNode.remove()" style="flex-shrink:0;">删除</button>
   `;
   wrap.appendChild(row);
-  const giftSel = row.querySelector('.reward-gift');
-  (appData.gift_list || []).filter(g => g.status === 'enabled').forEach(g => {
+  // 填充 datalist 候选（仅提示用，不限制输入）：列出所有礼物，包含 enabled/disabled
+  const datalist = row.querySelector('datalist');
+  (appData.gift_list || []).forEach(g => {
     const opt = document.createElement('option');
     opt.value = g.gift_id;
-    opt.textContent = g.gift_name;
-    if (r.type === 'gift' && r.gift_id === g.gift_id) opt.selected = true;
-    giftSel.appendChild(opt);
+    opt.label = `${g.gift_name} (ID: ${g.gift_id}${g.status==='disabled'?' · 停用':''})`;
+    datalist.appendChild(opt);
   });
-  if (r.type === 'gift' && r.gift_id) giftSel.value = r.gift_id;
   // type 切换
   row.querySelector('.reward-type').addEventListener('change', e => {
     const isExp = e.target.value === 'exp';
     row.querySelector('.reward-amount').value = isExp ? 100 : 1;
-    row.querySelector('.reward-gift').style.display = isExp ? 'none' : '';
+    const giftInput = row.querySelector('.reward-gift');
+    giftInput.style.display = isExp ? 'none' : '';
+    giftInput.placeholder = isExp ? '' : '输入礼物ID（可下拉选择）';
+    if (isExp) giftInput.value = '';
     row.querySelector('.reward-hint').style.display = isExp ? '' : 'none';
   });
 }
@@ -2098,7 +2100,7 @@ function readRewardRows() {
       const amount = parseInt(row.querySelector('.reward-amount').value) || 0;
       if (amount > 0) out.push({ type: 'exp', amount });
     } else {
-      const gift_id = row.querySelector('.reward-gift').value;
+      const gift_id = (row.querySelector('.reward-gift').value || '').trim();
       const qty = parseInt(row.querySelector('.reward-amount').value) || 1;
       if (gift_id) out.push({ type: 'gift', gift_id, qty });
     }
